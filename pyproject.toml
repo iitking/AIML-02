@@ -1,0 +1,65 @@
+# ===========================================================
+# pyproject.toml — AI-Assisted Medical Imaging System
+# FOR EDUCATIONAL USE ONLY — NOT FOR CLINICAL USE
+# ===========================================================
+
+[build-system]
+requires      = ["setuptools>=68"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name            = "medimg-system"
+version         = "1.0.0"
+description     = "AI-Assisted Medical Imaging and Diagnosis System (Educational Prototype)"
+readme          = "README.md"
+requires-python = ">=3.11"
+license         = { text = "MIT" }
+keywords        = ["medical-imaging", "AI", "DICOM", "chest-xray", "deep-learning"]
+classifiers     = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+# ------------------------------------------------------------------
+# Ruff (linter + formatter)
+# ------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+select = ["E", "F", "W", "I", "N", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.isort]
+known-first-party = ["app", "ml"]
+
+# ------------------------------------------------------------------
+# Mypy (static type checking)
+# ------------------------------------------------------------------
+[tool.mypy]
+python_version        = "3.11"
+ignore_missing_imports = true
+strict                = false
+warn_return_any       = false
+warn_unused_ignores   = true
+
+# ------------------------------------------------------------------
+# Pytest
+# ------------------------------------------------------------------
+[tool.pytest.ini_options]
+asyncio_mode   = "auto"
+testpaths      = ["backend/tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+# ------------------------------------------------------------------
+# Coverage
+# ------------------------------------------------------------------
+[tool.coverage.run]
+source = ["backend/app", "ml"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
