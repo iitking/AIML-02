@@ -1,0 +1,38 @@
+stages:
+  preprocess:
+    cmd: python ml/utils/preprocessing.py --input data/raw --output data/processed
+    deps:
+      - ml/utils/preprocessing.py
+      - data/raw
+    outs:
+      - data/processed
+  train_classifier:
+    cmd: python ml/training/train_classifier.py --data-dir data/processed --epochs ${train.epochs} --lr ${train.lr} --output-dir ml/weights
+    deps:
+      - ml/training/train_classifier.py
+      - ml/models/classifier.py
+      - data/processed
+    params:
+      - train
+    outs:
+      - ml/weights/best_model.pth
+    metrics:
+      - ml/weights/metrics.json:
+          cache: false
+  train_segmenter:
+    cmd: python ml/training/train_segmenter.py --data-dir data/processed --output-dir ml/weights
+    deps:
+      - ml/training/train_segmenter.py
+      - ml/models/segmenter.py
+      - data/processed
+    outs:
+      - ml/weights/segmenter.pth
+  evaluate:
+    cmd: python ml/evaluation/evaluate_classifier.py --weights ml/weights/best_model.pth --data-dir data/processed --output-json ml/weights/eval_results.json
+    deps:
+      - ml/evaluation/evaluate_classifier.py
+      - ml/weights/best_model.pth
+      - data/processed
+    metrics:
+      - ml/weights/eval_results.json:
+          cache: false
