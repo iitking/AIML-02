@@ -1,0 +1,24 @@
+{
+  "Name": "MedImgAI-Orthanc",
+  "StorageDirectory": "/var/lib/orthanc/db",
+  "IndexDirectory": "/var/lib/orthanc/db",
+  "HttpPort": 8042,
+  "DicomPort": 4242,
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": true,
+  "RegisteredUsers": {
+    "admin": "orthanc_secret"
+  },
+  "DicomAet": "MEDIMGAI",
+  "DicomCheckCalledAet": false,
+  "MaximumStorageSize": 0,
+  "MaximumPatientCount": 0,
+  "HttpRequestTimeout": 30,
+  "DicomAssociationCloseDelay": 5,
+  "HttpServerEnabled": true,
+  "DicomServerEnabled": true,
+  "StorageCompression": false,
+  "DeidentifyLogs": true,
+  "LogExportedResources": false,
+  "CaseSensitivePN": false
+}
