@@ -1,0 +1,256 @@
+version: "3.9"
+
+# ============================================================
+# AI-Assisted Medical Imaging and Diagnosis System
+# Docker Compose Orchestration
+# FOR EDUCATIONAL USE ONLY — NOT FOR CLINICAL USE
+# ============================================================
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-restart: &default-restart
+  restart: unless-stopped
+
+services:
+  # ----------------------------------------------------------
+  # PostgreSQL — persistent metadata store
+  # ----------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    <<: *default-restart
+    container_name: medimg_postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-medimg}
+      POSTGRES_USER: ${POSTGRES_USER:-medimg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medimg} -d ${POSTGRES_DB:-medimg}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - medimg_net
+    logging: *default-logging
+
+  # ----------------------------------------------------------
+  # Redis — task queue broker and cache
+  # ----------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    <<: *default-restart
+    container_name: medimg_redis
+    command: redis-server --requirepass ${REDIS_PASSWORD:-changeme} --save 60 1 --loglevel warning
+    volumes:
+      - redis_data:/data
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - medimg_net
+    logging: *default-logging
+
+  # ----------------------------------------------------------
+  # Orthanc — DICOM PACS server
+  # ----------------------------------------------------------
+  orthanc:
+    build:
+      context: ./infra/orthanc
+      dockerfile: Dockerfile
+    <<: *default-restart
+    container_name: medimg_orthanc
+    command: ["/etc/orthanc/orthanc.json"]
+    environment:
+      ORTHANC_USERNAME: ${ORTHANC_USERNAME:-admin}
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:-orthanc_secret}
+    volumes:
+      - orthanc_data:/var/lib/orthanc/db
+      - ./infra/orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
+    ports:
+      - "${ORTHANC_HTTP_PORT:-8042}:8042"   # REST API & web UI
+      - "${ORTHANC_DICOM_PORT:-4242}:4242"  # DICOM protocol
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8042/system || wget -qO- http://localhost:8042/system || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - medimg_net
+    logging: *default-logging
+
+  # ----------------------------------------------------------
+  # FastAPI Backend
+  # ----------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    <<: *default-restart
+    container_name: medimg_backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-medimg}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-medimg}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
+      ORTHANC_URL: http://orthanc:8042
+      ORTHANC_USERNAME: ${ORTHANC_USERNAME:-admin}
+      ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:-orthanc_secret}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+    volumes:
+      - model_weights:/app/ml/weights
+      - ./data:/app/data:ro
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      orthanc:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      - medimg_net
+    logging: *default-logging
+
+  # ----------------------------------------------------------
+  # Celery Worker — async ML inference tasks
+  # ----------------------------------------------------------
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    <<: *default-restart
+    container_name: medimg_celery
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=2 --queues=inference,default
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-medimg}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-medimg}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
+      ORTHANC_URL: http://orthanc:8042
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
+    volumes:
+      - model_weights:/app/ml/weights
+      - ./data:/app/data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - medimg_net
+    logging: *default-logging
+
+  # ----------------------------------------------------------
+  # Celery Flower — task monitoring dashboard
+  # ----------------------------------------------------------
+  flower:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    <<: *default-restart
+    container_name: medimg_flower
+    command: celery -A app.workers.celery_app flower --port=5555 --basic_auth=${FLOWER_USER:-admin}:${FLOWER_PASSWORD:-flower_secret}
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
+    ports:
+      - "${FLOWER_PORT:-5555}:5555"
+    depends_on:
+      - redis
+      - celery_worker
+    networks:
+      - medimg_net
+    logging: *default-logging
+
+  # ----------------------------------------------------------
+  # React Frontend (served via Nginx)
+  # ----------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+        VITE_ORTHANC_URL: ${VITE_ORTHANC_URL:-/pacs}
+    <<: *default-restart
+    container_name: medimg_frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - medimg_net
+    logging: *default-logging
+
+  # ----------------------------------------------------------
+  # Nginx — reverse proxy (entry point for all traffic)
+  # ----------------------------------------------------------
+  nginx:
+    build:
+      context: ./infra/nginx
+      dockerfile: Dockerfile
+    <<: *default-restart
+    container_name: medimg_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - frontend
+      - backend
+      - orthanc
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx_certs:/etc/nginx/certs
+    networks:
+      - medimg_net
+    logging: *default-logging
+
+# ----------------------------------------------------------
+# Named Volumes
+# ----------------------------------------------------------
+volumes:
+  postgres_data:
+    name: medimg_postgres_data
+  redis_data:
+    name: medimg_redis_data
+  orthanc_data:
+    name: medimg_orthanc_data
+  model_weights:
+    name: medimg_model_weights
+  nginx_certs:
+    name: medimg_nginx_certs
+
+# ----------------------------------------------------------
+# Network
+# ----------------------------------------------------------
+networks:
+  medimg_net:
+    name: medimg_network
+    driver: bridge
