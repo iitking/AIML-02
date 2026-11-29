@@ -7,7 +7,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![DVC](https://img.shields.io/badge/DVC-3.x-945DD6?style=flat-square&logo=dvc&logoColor=white)](https://dvc.org/)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/iitking/AIML-02/ci.yml?style=flat-square&label=CI)](https://github.com/iitking/AIML-02/actions)
+
 
 ---
 
@@ -98,7 +98,7 @@ Data Pipeline (DVC):
 | **Linting** | Ruff | 0.4 | Python code quality |
 | **Type Checking** | MyPy | 1.10 | Python type safety |
 | **Testing** | Pytest | 8.x | Unit & integration tests |
-| **CI/CD** | GitHub Actions | — | Automated pipeline |
+| **CI/CD** | Docker Compose | — | Containerized deployment |
 
 ---
 
