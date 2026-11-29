@@ -42,40 +42,49 @@ An end-to-end AI-assisted medical imaging platform built as an internship/resear
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    A["📤 DICOM Upload / X-Ray Image"] --> B["Orthanc PACS :8042"]
+    B --> C["FastAPI Backend :8000"]
+    
+    C --> D["🧠 ML Inference Layer"]
+    D --> E["DenseNet-121 Classifier (14 Pathologies)"]
+    D --> F["MONAI U-Net Segmenter"]
+    D --> G["Grad-CAM Explainability"]
+    
+    C --> H["Celery Workers (Async)"]
+    H --> D
+    H --> I["Redis :6379 (Task Queue)"]
+    
+    C --> J["PostgreSQL :5432"]
+    J --> J1["studies"]
+    J --> J2["predictions"]
+    J --> J3["audit_log"]
+    
+    E --> K["🖥️ React Frontend :3000"]
+    F --> K
+    G --> K
+    
+    L["Nginx Reverse Proxy :80/:443"] --> C
+    L --> K
+    L --> B
+    
+    style A fill:#1a1a2e,color:#fff
+    style B fill:#2b2d42,color:#fff
+    style C fill:#118ab2,color:#fff
+    style D fill:#e94560,color:#fff
+    style E fill:#533483,color:#fff
+    style F fill:#533483,color:#fff
+    style G fill:#f77f00,color:#fff
+    style H fill:#0f3460,color:#fff
+    style I fill:#d62828,color:#fff
+    style J fill:#003049,color:#fff
+    style K fill:#06d6a0,color:#000
+    style L fill:#264653,color:#fff
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        AI Medical Imaging System                        │
-│                                                                          │
-│  ┌──────────┐    DICOM     ┌───────────┐   REST    ┌─────────────────┐  │
-│  │  DICOM   │─────────────▶│  Orthanc  │──────────▶│  FastAPI        │  │
-│  │  Viewer  │             │  PACS     │           │  Backend        │  │
-│  │  (Web)   │◀────────────│  :8042    │           │  :8000          │  │
-│  └──────────┘   Images    └───────────┘           └────────┬────────┘  │
-│                                                            │            │
-│  ┌──────────────────────────────┐             ┌───────────▼────────┐   │
-│  │  React Frontend  :3000       │             │  ML Inference      │   │
-│  │  - Upload portal             │◀────────────│  - Classifier      │   │
-│  │  - Heatmap overlay viewer    │  JSON+PNG   │  - Segmenter       │   │
-│  │  - Radiologist review UI     │             │  - Grad-CAM        │   │
-│  └──────────────────────────────┘             └───────────┬────────┘   │
-│                                                            │            │
-│  ┌──────────────┐    ┌──────────────┐    ┌───────────────▼────────┐   │
-│  │  PostgreSQL  │◀───│  Redis       │◀───│  Celery Workers        │   │
-│  │  :5432       │    │  :6379       │    │  (async inference)     │   │
-│  │  - studies   │    │  - task queue│    └────────────────────────┘   │
-│  │  - preds     │    │  - cache     │                                   │
-│  │  - audit_log │    └──────────────┘                                   │
-│  └──────────────┘                                                        │
-│                                                                          │
-│  ┌──────────────────────────────────────────────────────────────────┐  │
-│  │  Nginx Reverse Proxy  :80/:443                                    │  │
-│  │  /api  → backend:8000    /  → frontend:3000    /pacs → orthanc   │  │
-│  └──────────────────────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────────────────────┘
 
-Data Pipeline (DVC):
-  raw_data/ → preprocess/ → train_classifier → train_segmenter → evaluate
-```
+**Data Pipeline (DVC):**
+`raw_data/ → preprocess/ → train_classifier → train_segmenter → evaluate`
 
 ---
 
