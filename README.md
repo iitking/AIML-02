@@ -1,10 +1,5 @@
 # 🏥 AI-Assisted Medical Imaging and Diagnosis System
 
-> **⚠️ DISCLAIMER: FOR EDUCATIONAL USE ONLY — NOT FOR CLINICAL USE**
-> This system is an academic internship project. It is **NOT** a certified medical device and must **NEVER** be used for actual clinical diagnosis, treatment decisions, or patient care. All outputs are for research and educational purposes only.
-
----
-
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
@@ -12,7 +7,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![DVC](https://img.shields.io/badge/DVC-3.x-945DD6?style=flat-square&logo=dvc&logoColor=white)](https://dvc.org/)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/your-org/medical-imaging/ci.yml?style=flat-square&label=CI)](https://github.com/your-org/medical-imaging/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/iitking/AIML-02/ci.yml?style=flat-square&label=CI)](https://github.com/iitking/AIML-02/actions)
 
 ---
 
